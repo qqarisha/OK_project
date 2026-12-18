@@ -33,5 +33,18 @@ public static class AuthEndpoints
                 }
             }
         );
+
+        app.MapPost("/api/auth/logout",
+            async (HttpRequest request, AuthService authService) =>
+            {
+                string? token = AuthorizationHelper.GetToken(request);
+                if (token == null) return Results.Unauthorized();
+
+                bool deleted = await authService.LogoutAsync(
+                    token, request.HttpContext.RequestAborted);
+
+                if (!deleted) return Results.Unauthorized();
+                return Results.NoContent();
+            });
     }
 }

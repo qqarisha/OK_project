@@ -10,6 +10,7 @@ builder.Services.AddSingleton<PasswordHasher>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<FileService>();
+builder.Services.AddHostedService<SessionCleanupService>();
 
 var app = builder.Build();
 

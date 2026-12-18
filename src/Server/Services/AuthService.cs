@@ -80,6 +80,7 @@ public class AuthService
         await _context.SaveChangesAsync();
 
         var response = new LoginResponse();
+        response.UserId = user.Id;
         response.Token = Convert.ToBase64String(token.token);
         response.ExpiresAt = token.expiresAt;
 
@@ -87,6 +88,30 @@ public class AuthService
     }
 
     public async Task<long?> GetUserIdByTokenAsync(string token)
+    {
+        string? tokenHash = GetTokenHash(token);
+        if (tokenHash == null) return null;
+
+        Session? session = await _context.Sessions
+            .FirstOrDefaultAsync(s => s.TokenHash == tokenHash);
+
+        if (session == null || session.ExpiresAt <= DateTime.UtcNow) return null;
+        return session.UserId;
+    }
+
+    public async Task<bool> LogoutAsync(string token, CancellationToken cancellationToken)
+    {
+        string? tokenHash = GetTokenHash(token);
+        if (tokenHash == null) return false;
+
+        var now = DateTime.UtcNow;
+        int deleted = await _context.Sessions.Where(s => s.TokenHash == tokenHash && s.ExpiresAt > now)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        return deleted > 0;
+    }
+
+    private string? GetTokenHash(string token)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;
 
@@ -99,16 +124,10 @@ public class AuthService
         {
             return null;
         }
-        
+
         if (tokenBytes.Length != _tokenService.TokenSizeBytes) return null;
 
-        var tokenHash = _tokenService.HashToken(tokenBytes);
-        var tok = Convert.ToBase64String(tokenHash);
-
-        Session? session = await _context.Sessions.FirstOrDefaultAsync(s => s.TokenHash == tok);
-        if (session == null || session.ExpiresAt <= DateTime.UtcNow) return null;
-
-        return session.UserId;
+        return Convert.ToBase64String(_tokenService.HashToken(tokenBytes));
     }
 }
 
